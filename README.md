@@ -63,3 +63,7 @@ node_modules/.bin/esbuild src/scene.js --bundle --format=esm --minify --legal-co
 ```sh
 node -e "const fs=require('fs'),p='assets/scene.js';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/[ \\t]+$/gm,''))"
 ```
+
+### 金額進位
+
+兩項費用各自進位。若費用與最接近整元的差距小於或等於該費用乘以 16 倍 `Number.EPSILON`，視為浮點計算誤差並取該整元。其他小數照常進位。20 mm 校正方塊、PLA、0.3 mm、填充 30%、縮放 100%、20 件的材料費 223 元，工時費 239 元，含基本費合計 542 元。新版不改寫既有報價。

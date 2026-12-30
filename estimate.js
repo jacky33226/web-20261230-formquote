@@ -21,6 +21,13 @@ export const defaults = () => ({
   qty: '1',
   fill: 20,
 })
+// Ignore only numerical noise within a few floating-point steps of a whole dollar.
+// The tolerance scales with the charge. Keep genuinely fractional amounts billable.
+export function charge(amount) {
+  const whole = Math.round(amount)
+  const tolerance = 16 * Number.EPSILON * Math.abs(amount)
+  return Math.abs(amount - whole) <= tolerance ? whole : Math.ceil(amount)
+}
 export function calculate(info, opt) {
   const { material, quality, fill, scale, qty } = opt
   if (!info) return { error: 'noModel' }
@@ -37,8 +44,8 @@ export function calculate(info, opt) {
   const used = (shell + ((volume - shell) * fill) / 100) * Number(qty)
   const weight = used * density
   const hours = ((used / 21.6) * factor * 0.2) / layers[quality] + qty * 0.15
-  const filament = Math.ceil(weight * price),
-    machine = Math.ceil(hours * 45),
+  const filament = charge(weight * price),
+    machine = charge(hours * 45),
     setup = 80
   return { stats, weight, hours, filament, machine, setup, total: filament + machine + setup }
 }

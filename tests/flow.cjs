@@ -223,6 +223,67 @@ async function test() {
   await valid(p)
   await p.selectOption('#samples', 'box')
   await valid(p)
+  const amounts = await p.evaluate(async () => {
+    const { charge, calculate, defaults } = await import('./estimate.js')
+    const opt = { ...defaults(), fill: 100 }
+    const materialAt = (value) =>
+      calculate({ size: [10, 10, 10], count: 12, area: 600, volume: (value / 2.4 / 1.24) * 1000 }, opt)
+        .filament
+    return [
+      charge(239.00000000000003),
+      charge(239.000001),
+      charge(238.999999),
+      materialAt(2 + Number.EPSILON * 4),
+      materialAt(2.000001),
+      charge(0.00002),
+    ]
+  })
+  assert.deepEqual(amounts, [239, 240, 239, 2, 3, 1])
+  for (const [mat, quality, qty, scale, fill, cost] of [
+    ['TPU', 'normal', 20, 150, 0, 441],
+    ['ABS', 'normal', 45, 100, 75, 972],
+    ['PETG', 'draft', 60, 150, 0, 819],
+    ['PLA', 'draft', 20, 100, 30, 239],
+  ]) {
+    await click('material:' + mat)
+    await click('quality:' + quality)
+    await set('scale', scale)
+    await set('qty', qty)
+    await p.locator('#fill').evaluate((el, value) => {
+      el.value = value
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, fill)
+    if (!(await p.locator('details').evaluate((el) => el.open))) await p.click('summary')
+    assert.equal(await p.locator('details .spec strong').last().innerText(), 'NT$' + cost)
+  }
+  assert.equal(await total(), 'NT$542')
+  assert.equal(await p.locator('details .spec strong').nth(3).innerText(), 'NT$223')
+  await click('saveQuote')
+  await wait('dialog .sheet')
+  assert.equal(await p.innerText('.sheet .total strong'), 'NT$542')
+  await click('close')
+  await nav(p, 'quotes')
+  await p.reload()
+  await wait('.history article')
+  await click('open:4')
+  assert.equal(await p.innerText('.sheet .total strong'), 'NT$542')
+  await p.emulateMedia({ media: 'print' })
+  assert.match(await p.innerText('.sheet'), /NT\$239/)
+  assert.match(await p.innerText('.sheet'), /NT\$223/)
+  assert.match(await p.innerText('.sheet'), /NT\$542/)
+  assert((await p.pdf({ format: 'A4' })).length > 5000)
+  await p.emulateMedia({ media: 'screen' })
+  const fileReady = p.waitForEvent('download')
+  await click('csv')
+  const exported = fs.readFileSync(await (await fileReady).path(), 'utf8')
+  for (const entry of ['"材料費","223"', '"列印工時費","239"', '"預估總價","542"'])
+    assert(exported.includes(entry))
+  await click('close')
+  await nav(p, 'estimate')
+  await valid(p)
+  await p.selectOption('#samples', 'box')
+  await valid(p)
+  console.log('four material rounding regressions, fractions, stored total, print and CSV')
   for (const width of [320, 390, 768, 1024, 1440]) {
     await p.setViewportSize({ width, height: 830 })
     for (const [idx, lang] of ['zh-Hant', 'en', 'ja'].entries()) {
