@@ -112,6 +112,10 @@ h1 {
   align-items: start;
   gap: 24px;
 }
+.workspace > *,
+.history > * {
+  min-width: 0;
+}
 .panel {
   border: 1px solid #dfe4ee;
   border-radius: 16px;
@@ -132,6 +136,8 @@ h1 {
 }
 .filehead strong {
   display: block;
+  min-width: 0;
+  max-width: 100%;
   font-size: 16px;
   overflow: hidden;
   white-space: nowrap;
@@ -662,7 +668,7 @@ details[open] svg {
 }
 @media (max-width: 830px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .wrap {
     width: 92%;
@@ -806,7 +812,7 @@ details[open] svg {
     height: 31px;
   }
   .history {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   aside {
     padding: 18px;

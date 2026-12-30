@@ -111,6 +111,7 @@ function price() {
 function status() {
   if (view !== 'estimate' || !$('#preview') || !data) return
   $('#filename').textContent = modelName() || t('noModel')
+  $('#filename').title = modelName() || ''
   $('#filedata').textContent = stats
     ? [
         source ? t('example') : 'STL',

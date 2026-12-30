@@ -12,9 +12,10 @@ const act = (page, name) =>
 const check = async (page) =>
   assert(
     await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <= innerWidth &&
+      (width) =>
+        document.documentElement.scrollWidth <= width &&
         [...document.querySelectorAll('dialog[open]')].every((d) => d.scrollWidth <= d.clientWidth),
+      page.viewportSize().width,
     ),
     page.url() + ' ' + JSON.stringify(page.viewportSize()),
   )
@@ -320,6 +321,52 @@ async function test() {
   await sw.keyboard.press('ArrowRight')
   assert(raw !== (await canvas(sw)), 'software rotation')
   console.log('software rendering without WebGL')
+  const mobile = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 820 },
+  })
+  mobile.on('pageerror', (e) => errors.push(e.message))
+  mobile.setDefaultTimeout(7500)
+  await mobile.goto(base)
+  await valid(mobile)
+  for (const [n, lang] of [
+    [20, '0'],
+    [50, '1'],
+    [95, '2'],
+  ]) {
+    const label = 'X'.repeat(n) + '.stl'
+    await mobile.selectOption('#lang', lang)
+    await mobile.setInputFiles('#file', {
+      name: label,
+      mimeType: 'application/octet-stream',
+      buffer: bytes,
+    })
+    await valid(mobile)
+    assert.equal(await mobile.innerText('#filename'), label)
+    assert.equal(await mobile.getAttribute('#filename', 'title'), label)
+    for (const width of [320, 390, 768, 830, 1024, 1440]) {
+      await mobile.setViewportSize({ width, height: 820 })
+      await check(mobile)
+      const bounds = await mobile.locator('[data-act=settingsReset]').boundingBox()
+      assert(bounds.x >= 0 && bounds.x + bounds.width <= width)
+    }
+    await mobile.setViewportSize({ width: 320, height: 810 })
+    await mobile.tap('[data-act=settingsReset]')
+    await act(mobile, 'saveQuote')
+    await mobile.waitForSelector('.sheet')
+    assert.equal(await mobile.innerText('.sheet h2'), label)
+    await check(mobile)
+    await act(mobile, 'close')
+    await nav(mobile, 'quotes')
+    await check(mobile)
+    assert.equal(await mobile.locator('.history h2').first().innerText(), label)
+    await mobile.setViewportSize({ width: 768, height: 860 })
+    await check(mobile)
+    await nav(mobile, 'estimate')
+  }
+  await mobile.close()
+  console.log('mobile physical viewport widths, long STL names, controls, saved sheets and history')
   const retryPage = await ctx.newPage()
   await retryPage.addInitScript(() => {
     const failures = Number(sessionStorage.getItem('failures') ?? '2')
